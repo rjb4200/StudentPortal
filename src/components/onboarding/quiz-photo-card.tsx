@@ -13,9 +13,10 @@ interface QuizPhotoCardProps {
   mode: PhotoCardMode;
   onToggle?: () => void;
   onImageError?: () => void;
+  selectionLabel?: string;
 }
 
-export function QuizPhotoCard({ imageUrl, label, reason, isSelected, disabled, mode, onToggle, onImageError }: QuizPhotoCardProps) {
+export function QuizPhotoCard({ imageUrl, label, reason, isSelected, disabled, mode, onToggle, onImageError, selectionLabel = 'Photo answer' }: QuizPhotoCardProps) {
   const [imageError, setImageError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const isSelection = mode === 'selection';
@@ -35,6 +36,11 @@ export function QuizPhotoCard({ imageUrl, label, reason, isSelected, disabled, m
 
   return (
     <div
+      role={isSelection ? 'checkbox' : undefined}
+      tabIndex={isSelection && canSelect ? 0 : undefined}
+      aria-label={isSelection ? selectionLabel : undefined}
+      aria-checked={isSelection ? Boolean(isSelected) : undefined}
+      onKeyDown={isSelection ? (event) => { if (canSelect && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onToggle?.(); } } : undefined}
       onClick={canSelect ? onToggle : undefined}
       className={`overflow-hidden rounded-xl border-2 bg-white text-left shadow-sm transition-all ${borderClasses}`}
       aria-disabled={isSelection && !canSelect ? true : undefined}
@@ -47,7 +53,7 @@ export function QuizPhotoCard({ imageUrl, label, reason, isSelected, disabled, m
             )}
             <img
               src={imageUrl}
-              alt={label}
+              alt={isSelection ? selectionLabel : label}
               className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
               onLoad={() => setImageLoaded(true)}
               onError={() => {

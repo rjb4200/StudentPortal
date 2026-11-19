@@ -1459,6 +1459,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_quiz_configuration: { Args: Record<PropertyKey, never>; Returns: Json }
+      save_quiz_question: { Args: { p_question: Json }; Returns: Json }
+      reorder_quiz_questions: { Args: { p_ids: string[] }; Returns: undefined }
       block_schedule_date_range: {
         Args: {
           p_admin_id: string

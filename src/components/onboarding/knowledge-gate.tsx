@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
 import { QuizHeader } from './quiz-header';
-import { QuizPhotoCard } from './quiz-photo-card';
+import { QuizAnswerOptions, QuizTeachingContent } from './quiz-answer-options';
+import { evaluateQuizAnswer, parseQuizConfiguration, studentQuizSnapshot } from '@/lib/quiz-editor';
 import { FeedbackPanel } from './quiz-feedback-panel';
 import type { CompliancePhoto, ComplianceRule, FeedbackCategory } from './quiz-feedback-panel';
 
@@ -38,72 +39,13 @@ export function KnowledgeGate({ studentId, onboardingToken, onComplete, onBack, 
       setLoadError(null);
 
       const supabase = createClient();
-      const { data: ruleData, error: ruleError } = await supabase
-        .from('quiz_rules')
-        .select('id, title, rule_text, instruction, question_type, sort_order')
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true });
-
-      if (ruleError) {
-        setLoadError(ruleError.message);
-        setLoadingRules(false);
-        return;
+      try {
+        const { data, error } = await supabase.rpc('get_quiz_configuration');
+        if (error) throw error;
+        setRules(studentQuizSnapshot(parseQuizConfiguration(data)));
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : 'Unable to load onboarding quiz. Please try again.');
       }
-
-      const ruleIds = (ruleData ?? []).map((rule) => rule.id);
-      if (ruleIds.length === 0) {
-        setRules([]);
-        setLoadingRules(false);
-        return;
-      }
-
-      const { data: photoData, error: photoError } = await supabase
-        .from('quiz_photos')
-        .select('id, rule_id, label, image_url, option_text, is_non_compliant, reason, sort_order')
-        .in('rule_id', ruleIds)
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true });
-
-      if (photoError) {
-        setLoadError(photoError.message);
-        setLoadingRules(false);
-        return;
-      }
-
-      const loadedRules = (ruleData ?? [])
-        .map((rule) => {
-          const questionType = (rule.question_type ?? 'photo_grid') as ComplianceRule['questionType'];
-          const photos = (photoData ?? [])
-            .filter((photo) => photo.rule_id === rule.id)
-            .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
-            .map((photo) => ({
-              id: photo.id,
-              label: photo.label,
-              imageUrl: photo.image_url,
-              optionText: photo.option_text,
-              nonCompliant: photo.is_non_compliant,
-              reason: photo.reason,
-            }));
-
-          return {
-          id: rule.id,
-          title: rule.title,
-          rule: rule.rule_text,
-          instruction: rule.instruction,
-          questionType,
-          photos,
-          };
-        })
-        .filter((rule) => {
-          const correctCount = rule.photos.filter((photo) => photo.nonCompliant).length;
-          if (rule.questionType === 'text_choice') {
-            return rule.photos.length >= 2 && correctCount > 0;
-          }
-
-          return rule.photos.length >= 4 && rule.photos.length <= 6 && correctCount > 0;
-        });
-
-      setRules(loadedRules);
       setRuleIndex(0);
       setMode('rule');
       setSelected(new Set());
@@ -150,14 +92,7 @@ export function KnowledgeGate({ studentId, onboardingToken, onComplete, onBack, 
       return;
     }
 
-    const correctIds = currentRule.photos
-      .filter((photo) => photo.nonCompliant)
-      .map((photo) => photo.id)
-      .sort();
-    const selectedIds = Array.from(selected).sort();
-    const passed =
-      correctIds.length === selectedIds.length &&
-      correctIds.every((id, index) => id === selectedIds[index]);
+    const { passed } = evaluateQuizAnswer(currentRule, selected);
 
     if (!passed) {
       setRuleAttempts((value) => value + 1);
@@ -227,15 +162,7 @@ export function KnowledgeGate({ studentId, onboardingToken, onComplete, onBack, 
   const getFeedbackCategories = (): FeedbackCategory => {
     if (!currentRule) return { missed: [], correct: [], incorrect: [] };
 
-    const nonCompliantIds = currentRule.photos
-      .filter((p) => p.nonCompliant)
-      .map((p) => p.id);
-
-    const correct = nonCompliantIds.filter((id) => selected.has(id));
-    const missed = nonCompliantIds.filter((id) => !selected.has(id));
-    const incorrect = Array.from(selected).filter((id) => !nonCompliantIds.includes(id));
-
-    return { missed, correct, incorrect };
+    return evaluateQuizAnswer(currentRule, selected).categories;
   };
 
   const slideClasses = transitioning
@@ -332,13 +259,7 @@ export function KnowledgeGate({ studentId, onboardingToken, onComplete, onBack, 
     return (
       <div className={slideClasses + ' transition-all duration-300'}>
         <QuizHeader progressStep={progressStep} attempts={ruleAttempts} totalRules={rules.length} ruleTitle={currentRule.title} mode="rule" />
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-5">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-wfd-crimson">
-            Rule {ruleIndex + 1} of {rules.length}
-          </p>
-          <h3 className="mb-3 text-xl font-bold text-wfd-charcoal">{currentRule.title}</h3>
-          <p className="leading-relaxed text-gray-700">{currentRule.rule}</p>
-        </div>
+        <QuizTeachingContent question={currentRule} />
         <div className="flex gap-3 mt-6">
           {onBack && (
             <Button type="button" variant="secondary" onClick={onBack} className="flex-1">
@@ -396,76 +317,11 @@ export function KnowledgeGate({ studentId, onboardingToken, onComplete, onBack, 
   return (
     <div className={slideClasses + ' transition-all duration-300'}>
       <QuizHeader progressStep={progressStep} attempts={ruleAttempts} totalRules={rules.length} ruleTitle={currentRule.title} mode="question" />
-      <div className="mb-5">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-wfd-crimson">
-          {currentRule.title}
-        </p>
-        <h3 className="text-lg font-bold text-wfd-charcoal">{currentRule.instruction}</h3>
-        <p className="mt-1 text-sm text-gray-500">
-          {currentRuleIsTextChoice
-            ? 'Select every answer option that applies.'
-            : 'Visually inspect each photo. Tap every photo that shows a policy violation.'}
-        </p>
-      </div>
-
-      {currentRuleIsTextChoice ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {currentRule.photos.map((option) => {
-            const isSelected = selected.has(option.id);
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => toggleAnswer(option.id)}
-                className={`rounded-xl border-2 bg-white p-4 text-left shadow-sm transition-all ${
-                  isSelected
-                    ? 'border-wfd-crimson ring-2 ring-wfd-crimson/20'
-                    : 'border-gray-200 hover:border-gray-300'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
-                    isSelected ? 'border-wfd-crimson bg-wfd-crimson text-white' : 'border-gray-300 text-gray-400'
-                  }`}>
-                    {isSelected ? '✓' : ''}
-                  </span>
-                  <span className="text-sm font-semibold text-wfd-charcoal">{option.optionText ?? option.label}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {currentRule.photos.map((photo) => (
-            <QuizPhotoCard
-              key={photo.id}
-              imageUrl={photo.imageUrl ?? ''}
-              label={photo.label}
-              reason={photo.reason}
-              isSelected={selected.has(photo.id)}
-              disabled={failedPhotoIds.has(photo.id)}
-              mode="selection"
-              onToggle={() => toggleAnswer(photo.id)}
-              onImageError={() => {
-                setSelected((prev) => {
-                  if (!prev.has(photo.id)) return prev;
-                  const next = new Set(prev);
-                  next.delete(photo.id);
-                  return next;
-                });
-                setFailedPhotoIds((prev) => new Set(prev).add(photo.id));
-              }}
-            />
-          ))}
-        </div>
-      )}
-
-      {currentRuleHasFailedPhoto && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          One or more quiz photos could not load. Please refresh and try again, or contact EMS administration for help before submitting this rule.
-        </div>
-      )}
+      <QuizAnswerOptions question={currentRule} selected={selected} failedIds={failedPhotoIds}
+        onToggle={toggleAnswer} onImageError={(id) => {
+          setSelected(prev => { const next = new Set(prev); next.delete(id); return next; });
+          setFailedPhotoIds(prev => new Set(prev).add(id));
+        }} />
 
       <div className="sticky bottom-0 mt-6 flex flex-col gap-3 sm:flex-row bg-white/90 backdrop-blur-sm -mx-1 px-1 py-3 sm:static sm:bg-transparent sm:backdrop-blur-none sm:-mx-0 sm:px-0 sm:py-0">
         <Button variant="secondary" onClick={() => changeMode('rule', 'right')} className="flex-1">
