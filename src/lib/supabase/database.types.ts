@@ -23,11 +23,12 @@ export type Database = {
           id: string
           is_active: boolean
           notify_class_mou: boolean
-          notify_daily_report: boolean
           notify_evaluation_flagged: boolean
+          notify_monthly_report: boolean
           notify_onboarding_complete: boolean
           notify_schedule_requested: boolean
           notify_student_messages: boolean
+          notify_weekly_report: boolean
           rank: string | null
           updated_at: string
         }
@@ -39,11 +40,12 @@ export type Database = {
           id?: string
           is_active?: boolean
           notify_class_mou?: boolean
-          notify_daily_report?: boolean
           notify_evaluation_flagged?: boolean
+          notify_monthly_report?: boolean
           notify_onboarding_complete?: boolean
           notify_schedule_requested?: boolean
           notify_student_messages?: boolean
+          notify_weekly_report?: boolean
           rank?: string | null
           updated_at?: string
         }
@@ -55,11 +57,12 @@ export type Database = {
           id?: string
           is_active?: boolean
           notify_class_mou?: boolean
-          notify_daily_report?: boolean
           notify_evaluation_flagged?: boolean
+          notify_monthly_report?: boolean
           notify_onboarding_complete?: boolean
           notify_schedule_requested?: boolean
           notify_student_messages?: boolean
+          notify_weekly_report?: boolean
           rank?: string | null
           updated_at?: string
         }
@@ -897,6 +900,42 @@ export type Database = {
           options?: string | null
           placeholder?: string | null
           sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      report_deliveries: {
+        Row: {
+          created_at: string
+          error: string | null
+          id: string
+          period_end: string
+          period_start: string
+          recipient_email: string
+          report_type: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          period_end: string
+          period_start: string
+          recipient_email: string
+          report_type: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          period_end?: string
+          period_start?: string
+          recipient_email?: string
+          report_type?: string
+          status?: string
           updated_at?: string
         }
         Relationships: []

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
@@ -11,6 +11,18 @@ let deleteUserMock: any;
 
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => createMockAdminClient(),
+}));
+
+vi.mock('@/lib/report-runner', () => ({
+  runScheduledReport: vi.fn(async () => ({
+    type: 'weekly',
+    periodLabel: 'Test period',
+    recipients: 1,
+    sent: ['admin@example.com'],
+    failed: [],
+    alreadySent: 0,
+    skipped: false,
+  })),
 }));
 
 function createMockAdminClient() {
@@ -51,6 +63,10 @@ async function runSweep() {
 
 beforeEach(() => {
   vi.resetModules();
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  // Wednesday in Eastern time: no report is due by default.
+  vi.setSystemTime(new Date('2026-12-03T00:00:00Z'));
   delete process.env.CRON_SWEEP_CLEAN_ORPHANS;
   mockState = {
     expiredStudents: [],
@@ -65,6 +81,10 @@ beforeEach(() => {
       preceptors: [],
     },
   };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('GET /api/cron/sweep orphan reconciliation', () => {
@@ -101,5 +121,51 @@ describe('GET /api/cron/sweep orphan reconciliation', () => {
 
     expect(res.status).toBe(200);
     expect(data.expired).toBe(1);
+  });
+});
+
+describe('GET /api/cron/sweep scheduled reports', () => {
+  it('runs the weekly report on an Eastern Sunday', async () => {
+    vi.setSystemTime(new Date('2026-11-30T00:00:00Z')); // Eastern Sunday, Nov 29
+
+    const res = await runSweep();
+    const data = await res.json();
+    const { runScheduledReport } = await import('@/lib/report-runner');
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(runScheduledReport)).toHaveBeenCalledWith({ type: 'weekly', todayKey: '2026-11-29' });
+    expect(data.report).toBeTruthy();
+  });
+
+  it('runs the monthly report when the first is also a Sunday', async () => {
+    vi.setSystemTime(new Date('2026-11-02T00:00:00Z')); // Eastern Sunday, Nov 1
+
+    const res = await runSweep();
+    const data = await res.json();
+    const { runScheduledReport } = await import('@/lib/report-runner');
+
+    expect(vi.mocked(runScheduledReport)).toHaveBeenCalledWith({ type: 'monthly', todayKey: '2026-11-01' });
+    expect(data.report).toBeTruthy();
+  });
+
+  it('does not run a report on other days', async () => {
+    const res = await runSweep();
+    const data = await res.json();
+    const { runScheduledReport } = await import('@/lib/report-runner');
+
+    expect(vi.mocked(runScheduledReport)).not.toHaveBeenCalled();
+    expect(data.report).toBeNull();
+  });
+
+  it('isolates report failures from the sweep', async () => {
+    vi.setSystemTime(new Date('2026-11-30T00:00:00Z')); // Eastern Sunday, Nov 29
+    const { runScheduledReport } = await import('@/lib/report-runner');
+    vi.mocked(runScheduledReport).mockRejectedValueOnce(new Error('email down'));
+
+    const res = await runSweep();
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.report).toEqual({ error: 'email down' });
   });
 });

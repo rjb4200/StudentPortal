@@ -4,7 +4,7 @@ export { buildEmailHtml, EMAIL_LOGO_URL, EMAIL_CRIMSON, EMAIL_CHARCOAL } from '@
 import 'server-only';
 import { serverEnv } from '@/lib/env.server';
 
-interface SendEmailParams {
+export interface SendEmailParams {
   to: string | string[];
   subject: string;
   html: string;

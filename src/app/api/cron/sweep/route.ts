@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Json } from '@/lib/supabase/database.types';
 import { findOrphanedAuthUsers } from '@/lib/auth-provisioning';
+import { dueReportFor, easternDateKey } from '@/lib/report-period';
 
 export const dynamic = 'force-dynamic';
 
@@ -134,6 +135,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Weekly/monthly activity reports are gated on the Eastern calendar date so
+    // they ride the existing daily sweep instead of adding new cron entries.
+    let report: unknown = null;
+    const reportType = dueReportFor(easternDateKey(startedAt));
+    if (reportType) {
+      try {
+        const { runScheduledReport } = await import('@/lib/report-runner');
+        report = await runScheduledReport({ type: reportType, todayKey: easternDateKey(startedAt) });
+      } catch (error) {
+        report = { error: error instanceof Error ? error.message : 'Report delivery failed' };
+        console.error('Report delivery failed inside cron sweep:', report);
+      }
+    }
+
     const finishedAt = new Date();
     const expiredCount = expired?.length ?? 0;
     await recordJobRun(supabase, {
@@ -147,6 +162,7 @@ export async function GET(request: NextRequest) {
         orphansCleaned,
         ...(orphanError ? { orphanError } : {}),
         ...(firstDue ? { firstDue: firstDue as Json } : {}),
+        ...(report ? { report: report as Json } : {}),
       },
     });
 
@@ -157,6 +173,7 @@ export async function GET(request: NextRequest) {
       orphansCleaned,
       orphanError,
       firstDue,
+      report,
       timestamp: finishedAt.toISOString(),
     });
   } catch (error) {

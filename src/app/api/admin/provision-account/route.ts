@@ -27,7 +27,8 @@ function buildProfilePayload(input: ReturnType<typeof provisionAccountBody.parse
       notify_onboarding_complete: input.notifyOnboardingComplete,
       notify_evaluation_flagged: input.notifyEvaluationFlagged,
       notify_student_messages: input.notifyStudentMessages,
-      notify_daily_report: input.notifyDailyReport,
+      notify_weekly_report: input.notifyWeeklyReport,
+      notify_monthly_report: input.notifyMonthlyReport,
       notify_schedule_requested: input.notifyScheduleRequested,
       notify_class_mou: input.notifyClassMou,
     };

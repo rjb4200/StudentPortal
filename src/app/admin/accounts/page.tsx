@@ -86,7 +86,7 @@ function AccountsPageInner() {
   function startNew(type: 'admin' | 'preceptor') {
     if (type === 'admin') {
       setEditing(null); setEditType('admin');
-      setForm({ full_name: '', email: '', rank: '', notify_onboarding_complete: true, notify_evaluation_flagged: true, notify_student_messages: true, notify_daily_report: false, notify_schedule_requested: true, notify_class_mou: false, is_active: true });
+      setForm({ full_name: '', email: '', rank: '', notify_onboarding_complete: true, notify_evaluation_flagged: true, notify_student_messages: true, notify_weekly_report: false, notify_monthly_report: false, notify_schedule_requested: true, notify_class_mou: false, is_active: true });
       setFormPassword('');
     } else {
       setEditing(null); setEditType('preceptor');
@@ -154,7 +154,8 @@ function AccountsPageInner() {
           notifyOnboardingComplete: form.notify_onboarding_complete,
           notifyEvaluationFlagged: form.notify_evaluation_flagged,
           notifyStudentMessages: form.notify_student_messages,
-          notifyDailyReport: form.notify_daily_report,
+          notifyWeeklyReport: form.notify_weekly_report,
+          notifyMonthlyReport: form.notify_monthly_report,
           notifyScheduleRequested: form.notify_schedule_requested,
           notifyClassMou: form.notify_class_mou,
         }, false, 'Admin account saved.');
@@ -173,7 +174,8 @@ function AccountsPageInner() {
         notify_onboarding_complete: form.notify_onboarding_complete,
         notify_evaluation_flagged: form.notify_evaluation_flagged,
         notify_student_messages: form.notify_student_messages,
-        notify_daily_report: form.notify_daily_report,
+        notify_weekly_report: form.notify_weekly_report,
+        notify_monthly_report: form.notify_monthly_report,
         notify_schedule_requested: form.notify_schedule_requested,
         notify_class_mou: form.notify_class_mou,
         updated_at: new Date().toISOString(),
@@ -411,7 +413,8 @@ function AccountsPageInner() {
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_onboarding_complete || false} onChange={e => setForm({...form, notify_onboarding_complete: e.target.checked})} className="h-4 w-4" /> Onboarding alerts</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_evaluation_flagged || false} onChange={e => setForm({...form, notify_evaluation_flagged: e.target.checked})} className="h-4 w-4" /> Evaluation alerts</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_student_messages || false} onChange={e => setForm({...form, notify_student_messages: e.target.checked})} className="h-4 w-4" /> Student message emails</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_daily_report || false} onChange={e => setForm({...form, notify_daily_report: e.target.checked})} className="h-4 w-4" /> Daily report</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_weekly_report || false} onChange={e => setForm({...form, notify_weekly_report: e.target.checked})} className="h-4 w-4" /> Weekly report</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_monthly_report || false} onChange={e => setForm({...form, notify_monthly_report: e.target.checked})} className="h-4 w-4" /> Monthly report</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_schedule_requested ?? true} onChange={e => setForm({...form, notify_schedule_requested: e.target.checked})} className="h-4 w-4" /> Shift request alerts</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.notify_class_mou || false} onChange={e => setForm({...form, notify_class_mou: e.target.checked})} className="h-4 w-4" /> MOU alerts</label>
               </div>
