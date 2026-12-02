@@ -228,3 +228,11 @@ A skipped MOU SHALL NOT change any student-facing behavior. It SHALL NOT block c
 #### Scenario: Students of a skipped MOU class are not blocked
 - **WHEN** a class has a skipped MOU and is approved and within its date window
 - **THEN** students of that class can onboard and schedule rides exactly as they would for a class with a signed MOU
+
+### Requirement: Rendered MOU availability is required for signature submission
+The instructor registration workflow SHALL prevent a signed MOU submission unless a non-empty rendered MOU is available for review. It SHALL provide an actionable error when the template is unavailable.
+
+#### Scenario: MOU template cannot be loaded
+- **WHEN** the MOU template is unavailable or cannot be rendered during step 4
+- **THEN** the page states that the MOU cannot be submitted until the template is available
+- **AND** the signed-MOU submit action is disabled

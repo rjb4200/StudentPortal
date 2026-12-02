@@ -133,7 +133,7 @@ The system SHALL allow admin users to edit student personal information (name, e
 - **THEN** the browser navigates to `/admin/accounts?edit=<student-id>` with the student's edit form open
 
 ### Requirement: Notification recipient configuration
-The system SHALL use per-account notification preferences from `admin_accounts` and `preceptors` to determine email recipients for system notifications, replacing hard-coded email addresses. Active admin accounts SHALL support an independently configurable student-message email notification preference. Active admin accounts SHALL support an independently configurable shift request email notification preference via the `notify_schedule_requested` toggle.
+The system SHALL use per-account notification preferences from `admin_accounts` and `preceptors` to determine email recipients for system notifications, replacing hard-coded email addresses. Active admin accounts SHALL support an independently configurable student-message email notification preference. Active admin accounts SHALL support an independently configurable shift request email notification preference via the `notify_schedule_requested` toggle. Active admin accounts SHALL support independently configurable weekly-report and monthly-report email notification preferences via `notify_weekly_report` and `notify_monthly_report`. The previous daily-report preference SHALL be retired and SHALL NOT appear in Account Management.
 
 #### Scenario: Onboarding complete notification
 - **WHEN** a student completes onboarding
@@ -150,6 +150,18 @@ The system SHALL use per-account notification preferences from `admin_accounts` 
 #### Scenario: Shift request notification preference
 - **WHEN** an admin enables or disables shift request email notifications and saves the account
 - **THEN** future student shift request notifications include or exclude that active admin according to the `notify_schedule_requested` preference
+
+#### Scenario: Weekly report notification preference
+- **WHEN** an admin enables or disables weekly report emails and saves the account
+- **THEN** future weekly reports include or exclude that active admin according to the `notify_weekly_report` preference
+
+#### Scenario: Monthly report notification preference
+- **WHEN** an admin enables or disables monthly report emails and saves the account
+- **THEN** future monthly reports include or exclude that active admin according to the `notify_monthly_report` preference
+
+#### Scenario: Daily report preference retired
+- **WHEN** an admin views the Account Management edit form
+- **THEN** no daily-report preference is offered, and only weekly and monthly report preferences are available
 
 ### Requirement: Long-lived admin and preceptor sessions
 The system SHALL configure Supabase Auth JWT expiry to 1 year for admin and preceptor accounts so they rarely need to re-authenticate.

@@ -41,5 +41,5 @@
 
 - [x] 7.1 Add API tests for preceptor shift assignment, pairing validation, one-per-day rejection, and the capacity warning
 - [x] 7.2 Run `npm run test` and `npm run build`
-- [ ] 7.3 Manually verify: assign preceptors to shifts; the calendar shows counts and the disclaimer; a student sees working preceptors when requesting; approval offers only the available pool; a second pairing is blocked; over-capacity warns; the approval email names the preceptor
-- [ ] 7.4 Run `openspec validate preceptor-rotation --strict` and archive the change when complete
+- [x] 7.3 Manually verify: assign preceptors to shifts; the calendar shows counts and the disclaimer; a student sees working preceptors when requesting; approval offers only the available pool; a second pairing is blocked; over-capacity warns; the approval email names the preceptor
+- [x] 7.4 Run `openspec validate preceptor-rotation --strict` and archive the change when complete

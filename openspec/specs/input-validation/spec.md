@@ -74,3 +74,43 @@ The `registration_fields.field_type` column SHALL have a CHECK constraint restri
 - **WHEN** an UPDATE on `students` attempts to set `phone` to a string longer than 30 characters
 - **THEN** the database CHECK constraint rejects the change
 
+### Requirement: TEI validation feedback identifies fields
+The TEI registration workflow SHALL display each validation error with a human-readable name for the affected field and SHALL not repeat identical field/message combinations.
+
+#### Scenario: Generic schema message has field context
+- **WHEN** registration validation returns a generic message for a field
+- **THEN** the active step identifies the field needing correction alongside that message
+
+### Requirement: TEI registration validates each workflow step
+The TEI registration workflow SHALL validate the data collected for the current step before allowing a registrant to advance. Validation feedback SHALL identify the affected field or requirement and SHALL keep the registrant on the invalid step.
+
+#### Scenario: Invalid class date range is blocked before MOU review
+- **WHEN** a registrant selects an end-of-ride-time date before the beginning-of-class date
+- **THEN** the class step displays an explanatory date error
+- **AND** the registrant is not advanced to MOU review
+
+#### Scenario: Invalid new instructor details are blocked before class entry
+- **WHEN** a registrant enters invalid required instructor data
+- **THEN** the instructor step displays the applicable validation feedback
+- **AND** the registrant is not advanced to class entry
+
+### Requirement: TEI registration returns actionable validation errors
+The TEI registration API SHALL return HTTP 400 validation failures with a readable message and the paths of invalid fields. The registration page SHALL display the errors on the applicable workflow step and make that step active.
+
+#### Scenario: Server validation finds an invalid previous step
+- **WHEN** final registration submission contains invalid TEI, instructor, or class data
+- **THEN** the API returns the invalid field paths and descriptive messages
+- **AND** the registration page returns the registrant to the earliest affected step
+
+### Requirement: TEI postal fields validate US formats
+The TEI registration workflow SHALL require State to be a supported US postal abbreviation and ZIP code to be a five-digit ZIP or ZIP+4 value before the registrant advances or submits registration.
+
+#### Scenario: Invalid ZIP format is blocked
+- **WHEN** a registrant enters a ZIP value that is neither five digits nor ZIP+4
+- **THEN** the active TEI step displays a ZIP validation error
+- **AND** the registrant cannot advance or submit
+
+#### Scenario: State is selected from supported values
+- **WHEN** a registrant completes the TEI address fields
+- **THEN** State is selected from the supported US postal abbreviations
+
