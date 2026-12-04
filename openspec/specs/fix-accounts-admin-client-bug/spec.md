@@ -1,4 +1,10 @@
-## ADDED Requirements
+# fix-accounts-admin-client-bug
+
+## Purpose
+
+Keep admin auth-user management behind server-side API routes so the Account Management UI never exposes privileged credentials to the browser.
+
+## Requirements
 
 ### Requirement: Server-side auth user management
 The system SHALL provide server-side API routes for creating, updating passwords for, and deleting Supabase Auth users using the service role key, so that these operations can be called from the admin client-side UI without exposing the service role key to the browser.

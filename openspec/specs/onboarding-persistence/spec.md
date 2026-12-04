@@ -1,6 +1,8 @@
 # onboarding-persistence
 
-**Purpose:** Persist and resume student onboarding progress using localStorage so students can recover from interruptions without restarting.
+## Purpose
+
+Persist and resume student onboarding progress using localStorage so students can recover from interruptions without restarting.
 
 ## Requirements
 

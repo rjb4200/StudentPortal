@@ -1,8 +1,10 @@
 # admin-roster-delete
 
-**Purpose:** Allow admin users to permanently delete student records with 2-stage confirmation, and remove the inline Notes column from the Student Roster UI.
+## Purpose
 
-## ADDED Requirements
+Allow admin users to permanently delete student records with 2-stage confirmation, and remove the inline Notes column from the Student Roster UI.
+
+## Requirements
 
 ### Requirement: Admin can delete student records
 The system SHALL allow admin users to permanently delete student records from the Student Roster with a 2-stage confirmation process.

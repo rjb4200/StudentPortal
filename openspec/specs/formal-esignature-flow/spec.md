@@ -3,7 +3,7 @@
 ## Purpose
 Two-phase legal signature UX pattern — document review (one-at-a-time with scroll enforcement and progress tracking) followed by a dedicated signature block with summary checklist, visual signature line, date display, and legal disclaimer.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: One-at-a-time document review
 The system SHALL display legal documents one at a time during onboarding, with Previous and Next navigation buttons and a dot-based progress indicator. The document body SHALL use serif typography (EB Garamond). Each document SHALL display its title in a header bar above the scrollable body text.

@@ -4,7 +4,7 @@
 
 Internal admin-only notes section on the student profile page, using the existing `admin_notes` table for persistent storage with admin-exclusive visibility.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Admin notes display on student profile
 

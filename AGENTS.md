@@ -84,10 +84,11 @@ All four steps are now database-driven (not hard-coded). Admin configuration is 
 
 ## OpenSpec (Spec-Driven Development)
 
-- OpenSpec is installed globally: `npm install -g @fission-ai/openspec@latest`
-- After global install/upgrade, run `openspec update` in the project to refresh AI instructions.
-- Slash commands: `/opsx:propose`, `/opsx:apply`, `/opsx:archive`
-- `.opencode/` — OpenCode-specific commands and skills (managed by `openspec update`)
+- Install OpenSpec globally with `npm install -g @fission-ai/openspec@latest`.
+- After installing or upgrading, run `openspec update` in the project to refresh the generated skills under `.agents/skills/`.
+- Project slash commands under `.opencode/commands/` invoke those skills.
+- In OpenCode, use `/openspec-propose`, `/openspec-apply-change`, and `/openspec-archive-change` to plan, implement, and archive a change.
+- Run `openspec validate --all` before archiving.
 - `openspec/specs/` — living specs organized by capability
 - `openspec/changes/` — per-change proposals, specs, design, and tasks
 
