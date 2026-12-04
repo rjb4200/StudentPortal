@@ -4,7 +4,7 @@
 
 Dedicated student profile page at `/admin/students/[id]` with progressive-disclosure sections for instructor, TEI, class, ride history, and onboarding test status, plus a status summary card and data completeness warnings.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Dedicated student profile route
 

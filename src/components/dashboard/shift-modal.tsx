@@ -7,6 +7,7 @@ import { START_TIME_OPTIONS, END_TIME_OPTIONS } from '@/lib/time-formats';
 import { getScheduleBlock, type ScheduleBlock } from '@/lib/schedule-blocks';
 import { getShiftRotation } from '@/lib/shift-rotation';
 import { poolForDate } from '@/lib/preceptor-rotation';
+import { SHIFT_LEAD_TIME_MESSAGE, tomorrowInEastern } from '@/lib/schedule-dates';
 
 interface PreceptorOption {
   id: string;
@@ -35,11 +36,12 @@ interface ShiftModalProps {
   onDateChange?: (date: string) => void;
   onSubmit: (shiftType: 'full' | 'day' | 'custom', startTime: string, endTime: string) => void;
   preceptors?: PreceptorOption[];
+  earliestDate?: string;
 }
 
 const CUSTOM_DEFAULT_START = '7:00 AM';
 
-export function ShiftModal({ open, onClose, date, schedules, classStartDate, rideTimeEndDate, blocks = [], onDateChange, onSubmit, preceptors = [] }: ShiftModalProps) {
+export function ShiftModal({ open, onClose, date, schedules, classStartDate, rideTimeEndDate, blocks = [], onDateChange, onSubmit, preceptors = [], earliestDate }: ShiftModalProps) {
   const [selected, setSelected] = useState<'full' | 'day' | 'custom'>('full');
   const [customStart, setCustomStart] = useState(CUSTOM_DEFAULT_START);
   const [customEnd, setCustomEnd] = useState('7:00 PM');
@@ -49,12 +51,17 @@ export function ShiftModal({ open, onClose, date, schedules, classStartDate, rid
     if (date) setSelectedDate(date);
   }, [date]);
 
+  const earliest = earliestDate ?? tomorrowInEastern();
+  const minDate = classStartDate && classStartDate > earliest ? classStartDate : earliest;
+  const selectedTooSoon = !!selectedDate && selectedDate < earliest;
+
   const handleDateChange = (value: string) => {
     setSelectedDate(value);
     onDateChange?.(value);
   };
 
   const handleSubmit = () => {
+    if (!selectedDate || selectedTooSoon) return;
     if (selected === 'day') {
       onSubmit('day', '7:00 AM', '7:00 PM');
     } else if (selected === 'full') {
@@ -79,11 +86,15 @@ export function ShiftModal({ open, onClose, date, schedules, classStartDate, rid
         <input
           type="date"
           value={selectedDate}
-          min={classStartDate ?? undefined}
+          min={minDate}
           max={rideTimeEndDate ?? undefined}
           onChange={(e) => handleDateChange(e.target.value)}
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:ring-2 focus:ring-wfd-crimson focus:border-transparent"
         />
+        <p className="mt-1 text-xs text-gray-500">{SHIFT_LEAD_TIME_MESSAGE}</p>
+        {selectedTooSoon && (
+          <p className="mt-1 text-xs font-semibold text-wfd-crimson">Choose tomorrow or later to continue.</p>
+        )}
       </div>
 
       {selectedDate && (
@@ -218,7 +229,7 @@ export function ShiftModal({ open, onClose, date, schedules, classStartDate, rid
         <Button variant="secondary" onClick={onClose} className="flex-1">
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={!!selectedBlock || !selectedDate} className="flex-1">
+        <Button onClick={handleSubmit} disabled={!!selectedBlock || !selectedDate || selectedTooSoon} className="flex-1">
           Confirm Request
         </Button>
       </div>

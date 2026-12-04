@@ -1,6 +1,8 @@
 # admin-configurable-legal-documents
 
-**Purpose:** Allow training staff to manage the legal agreement documents students sign during onboarding (HIPAA, liability, custom documents) from the Admin Command Center without code changes.
+## Purpose
+
+Allow training staff to manage the legal agreement documents students sign during onboarding (HIPAA, liability, custom documents) from the Admin Command Center without code changes.
 
 ## Requirements
 

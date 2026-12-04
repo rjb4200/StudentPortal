@@ -1,25 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.types';
+import { tomorrowInEastern } from '@/lib/schedule-dates';
 
 export const DAY_BEFORE_REMINDER = 'day_before';
 
-function easternDateParts(value: Date) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(value);
-
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
-  return { year: Number(get('year')), month: Number(get('month')), day: Number(get('day')) };
-}
-
-export function tomorrowInEastern(now = new Date()) {
-  const { year, month, day } = easternDateParts(now);
-  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
-  return tomorrow.toISOString().slice(0, 10);
-}
+export { tomorrowInEastern };
 
 export function isDuplicateReminderError(error: { code?: string | null } | null) {
   return error?.code === '23505';

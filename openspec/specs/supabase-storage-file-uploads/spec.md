@@ -1,6 +1,8 @@
 # supabase-storage-file-uploads
 
-**Purpose:** Allow admin users to upload image and document files directly to Supabase Storage from the quiz photo and resource document editors, with public read access for student-facing components.
+## Purpose
+
+Allow admin users to upload image and document files directly to Supabase Storage from the quiz photo and resource document editors, with public read access for student-facing components.
 
 ## Requirements
 

@@ -17,6 +17,7 @@ import {
 import { abbreviated12 } from '@/lib/time-formats';
 import { getShiftRotation } from '@/lib/shift-rotation';
 import { getScheduleBlock, type ScheduleBlock } from '@/lib/schedule-blocks';
+import { SHIFT_LEAD_TIME_MESSAGE, tomorrowInEastern } from '@/lib/schedule-dates';
 
 interface Schedule {
   id: string;
@@ -33,6 +34,7 @@ interface CalendarGridProps {
   classStartDate?: string | null;
   rideTimeEndDate?: string | null;
   blocks?: ScheduleBlock[];
+  earliestDate?: string;
 }
 
 const ROTATION_TAG_STYLES = {
@@ -47,8 +49,9 @@ const ROTATION_SHORT_LABELS = {
   'Third Shift': '3rd Shift',
 } as const;
 
-export function CalendarGrid({ schedules, onDateClick, classStartDate, rideTimeEndDate, blocks = [] }: CalendarGridProps) {
+export function CalendarGrid({ schedules, onDateClick, classStartDate, rideTimeEndDate, blocks = [], earliestDate }: CalendarGridProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const earliest = earliestDate ?? tomorrowInEastern();
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -125,7 +128,8 @@ export function CalendarGrid({ schedules, onDateClick, classStartDate, rideTimeE
           const outsideClassWindow = !!classStartDate && !!rideTimeEndDate && (dateStr < classStartDate || dateStr > rideTimeEndDate);
           const block = getScheduleBlock(blocks, dateStr);
           const isBlockedWithoutSchedule = !!block && !schedule;
-          const disabled = past || outsideClassWindow || isBlockedWithoutSchedule;
+          const tooSoonForNewRequest = dateStr < earliest && !schedule;
+          const disabled = past || tooSoonForNewRequest || outsideClassWindow || isBlockedWithoutSchedule;
           const unavailableTitle = block?.reason ? `Unavailable: ${block.reason}` : 'Unavailable for scheduling';
 
           return (
@@ -133,7 +137,7 @@ export function CalendarGrid({ schedules, onDateClick, classStartDate, rideTimeE
               key={dateStr}
               onClick={() => onDateClick(dateStr)}
               disabled={disabled}
-              title={outsideClassWindow ? 'Outside your class ride-time window' : isBlockedWithoutSchedule ? unavailableTitle : past && !schedule ? 'Past dates are unavailable for scheduling' : undefined}
+              title={outsideClassWindow ? 'Outside your class ride-time window' : isBlockedWithoutSchedule ? unavailableTitle : tooSoonForNewRequest ? SHIFT_LEAD_TIME_MESSAGE : past && !schedule ? 'Past dates are unavailable for scheduling' : undefined}
               aria-label={`${dateStr}${block ? `, blocked day${block.reason ? `: ${block.reason}` : ''}` : ''}`}
               className={`relative aspect-square rounded-lg p-1 text-sm transition-colors
                 ${!inMonth ? 'text-gray-300' : ''}

@@ -4,7 +4,7 @@
 
 Admin view and print of signed legal documents from the student profile, with document access audit logging for security and compliance.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Signed legal documents table
 

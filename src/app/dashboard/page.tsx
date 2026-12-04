@@ -15,6 +15,13 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, EmptyState, LoadingState } from '@/components/ui';
 import { getScheduleBlock, type ScheduleBlock } from '@/lib/schedule-blocks';
+import {
+  SHIFT_LEAD_TIME_MESSAGE,
+  addDaysToDateString,
+  isBeforeEarliestScheduleDate,
+  todayInEastern,
+  tomorrowInEastern,
+} from '@/lib/schedule-dates';
 import { getCalendarFeedUrl } from '@/lib/calendar-feed';
 import { publicEnv } from '@/lib/env';
 
@@ -150,7 +157,8 @@ export default function DashboardPage() {
 
   const isPending = student?.status === 'pending';
   const isCertified = student?.status === 'certified';
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayInEastern();
+  const earliestScheduleDate = tomorrowInEastern();
   const trainingClass = Array.isArray(student?.training_classes) ? student.training_classes[0] : student?.training_classes;
   const classStartDate = trainingClass?.class_start_date ?? null;
   const rideTimeEndDate = trainingClass?.ride_time_end_date ?? null;
@@ -168,14 +176,13 @@ export default function DashboardPage() {
   const nextShift = futureApproved[0] ?? null;
 
   const openScheduleRequest = () => {
-    let initialDate = isDateInClassWindow(today) ? today : classStartDate;
-    for (let offset = 0; initialDate && offset < 366 && isDateBlocked(initialDate); offset++) {
-      const next = new Date(`${initialDate}T00:00:00`);
-      next.setDate(next.getDate() + 1);
-      initialDate = next.toISOString().slice(0, 10);
-      if (!isDateInClassWindow(initialDate)) initialDate = null;
+    let initialDate = classStartDate && classStartDate > earliestScheduleDate
+      ? classStartDate
+      : earliestScheduleDate;
+    for (let offset = 0; offset < 366 && isDateBlocked(initialDate); offset++) {
+      initialDate = addDaysToDateString(initialDate, 1);
     }
-    if (!initialDate || !isDateInClassWindow(initialDate)) {
+    if (!isDateInClassWindow(initialDate) || (classStartDate && initialDate < classStartDate)) {
       setScheduleError('Scheduling is unavailable because your class ride-time window is not active.');
       return;
     }
@@ -262,6 +269,10 @@ export default function DashboardPage() {
       return;
     }
     if (date < today) return;
+    if (isBeforeEarliestScheduleDate(date)) {
+      setScheduleError(SHIFT_LEAD_TIME_MESSAGE);
+      return;
+    }
     if (!isDateInClassWindow(date)) {
       setScheduleError('That date is outside your class ride-time window.');
       return;
@@ -285,6 +296,11 @@ export default function DashboardPage() {
 
   const handleShiftSubmit = async (shiftType: 'full' | 'day' | 'custom', startTime: string, endTime: string) => {
     if (!selectedDate || !student || !isCertified) return;
+
+    if (isBeforeEarliestScheduleDate(selectedDate)) {
+      setScheduleError(SHIFT_LEAD_TIME_MESSAGE);
+      return;
+    }
 
     const block = getBlockForDate(selectedDate);
     if (block) {
@@ -412,7 +428,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {welcomeMsg && !welcomeDismissed && !isPending && (
+      {welcomeMsg && !welcomeDismissed && isPending && (
         <Card className="border-wfd-sage/30 bg-wfd-sage/10 p-4">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -504,7 +520,7 @@ export default function DashboardPage() {
             <div>
               <h2 className="text-xl font-black text-wfd-charcoal">Schedule Your Clinical Shifts</h2>
               <p className="text-sm text-gray-500">
-                Use the main button or click a future date on the calendar{classStartDate && rideTimeEndDate ? ` between ${formatDate(classStartDate)} and ${formatDate(rideTimeEndDate)}.` : '.'}
+                Use the main button or click an available date on the calendar{classStartDate && rideTimeEndDate ? ` between ${formatDate(classStartDate)} and ${formatDate(rideTimeEndDate)}.` : '.'} {SHIFT_LEAD_TIME_MESSAGE}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -530,13 +546,12 @@ export default function DashboardPage() {
           {activeSchedules.length === 0 && (
             <EmptyState
               title="No shifts scheduled yet"
-              description="Start with the Schedule a Shift button. You can also pick a future date directly on the calendar."
-              action={<Button onClick={openScheduleRequest}>Schedule a Shift</Button>}
+              description={`Choose an available date on the calendar, or use the Schedule a Shift button in the header. ${SHIFT_LEAD_TIME_MESSAGE}`}
             />
           )}
 
           {viewMode === 'grid' ? (
-            <CalendarGrid schedules={schedules} blocks={blocks} onDateClick={handleDateClick} classStartDate={classStartDate} rideTimeEndDate={rideTimeEndDate} />
+            <CalendarGrid schedules={schedules} blocks={blocks} onDateClick={handleDateClick} classStartDate={classStartDate} rideTimeEndDate={rideTimeEndDate} earliestDate={earliestScheduleDate} />
           ) : (
             <ShiftList
               schedules={schedules}
@@ -581,6 +596,7 @@ export default function DashboardPage() {
         schedules={schedules}
         classStartDate={classStartDate}
         rideTimeEndDate={rideTimeEndDate}
+        earliestDate={earliestScheduleDate}
         blocks={blocks}
         onDateChange={setSelectedDate}
         onSubmit={handleShiftSubmit}
