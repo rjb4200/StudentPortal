@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { publicEnv } from '@/lib/env';
 import { scheduleCreateBody } from '@/lib/validation';
+import { SHIFT_LEAD_TIME_MESSAGE, isBeforeEarliestScheduleDate } from '@/lib/schedule-dates';
 import { sendEmail } from '@/lib/email';
 import { buildShiftRequestedAdminEmail } from '@/lib/email-templates';
 
@@ -26,6 +27,11 @@ export async function POST(request: NextRequest) {
   }
 
   const { date, shiftType, startTime, endTime } = parsed.data;
+
+  if (isBeforeEarliestScheduleDate(date)) {
+    return NextResponse.json({ error: SHIFT_LEAD_TIME_MESSAGE }, { status: 400 });
+  }
+
   const adminClient = createAdminClient() as any;
   const { data: student, error: studentError } = await adminClient
     .from('students')

@@ -1,6 +1,8 @@
 # admin-configurable-messaging
 
-**Purpose:** Allow training staff to send broadcast messages and configure a welcome message shown to students on their dashboard after onboarding.
+## Purpose
+
+Allow training staff to send broadcast messages and configure a welcome message shown to students on their dashboard after onboarding.
 
 ## Requirements
 
@@ -17,15 +19,25 @@ The system SHALL allow admin users to compose and send a message to all certifie
 - **THEN** the system confirms there are no recipients without creating messages
 
 ### Requirement: Configurable onboarding welcome message
-The system SHALL allow admin users to configure a welcome message displayed to students after completing onboarding or after registration approval.
+The system SHALL allow admin users to configure a welcome message shown on the dashboard to students whose account status is `pending`. The message SHALL NOT be shown to certified students. The message SHALL be shown only when an active welcome template exists.
 
 #### Scenario: Configure welcome message
 - **WHEN** an admin sets a welcome message title and body text
-- **THEN** the message is displayed on the student dashboard after onboarding completion
+- **THEN** the message is displayed on the dashboard of pending students
+- **AND** the message is not displayed on the dashboard of certified students
+
+#### Scenario: Certified student does not see the welcome message
+- **WHEN** a certified student opens the dashboard and an active welcome message exists
+- **THEN** the onboarding welcome banner is not rendered
+- **AND** the student lands on the normal operational dashboard
+
+#### Scenario: Pending student sees the welcome message
+- **WHEN** a pending student opens the dashboard and an active welcome message exists
+- **THEN** the onboarding welcome banner is rendered with the configured title and body
 
 #### Scenario: Deactivate welcome message
 - **WHEN** an admin deactivates the welcome message
-- **THEN** no welcome message is shown to students
+- **THEN** no welcome message is shown to any student
 
 ### Requirement: Broadcast email delivery option
 The system SHALL allow admin users to optionally deliver broadcast messages via email to all recipients by enabling an "Also send by email" toggle in the broadcast composition interface. Email delivery SHALL be best-effort and SHALL NOT affect in-app message delivery.
