@@ -11,6 +11,7 @@
 - Deployed on **Vercel** with a daily cron: `GET /api/cron/sweep`
 - `npm run build` is the verification command.
 - `npm run test` runs **Vitest** unit tests.
+- `npm run email:test -- you@example.com` sends one real email through the app's Resend pipeline and prints the provider message id plus delivery status. Use it to verify outbound email without touching Supabase or any student record. (Mirrors `RosterGenerator`'s `email:test`.)
 
 ## Environment Variables
 

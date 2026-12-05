@@ -8,6 +8,7 @@ export interface SendEmailParams {
   to: string | string[];
   subject: string;
   html: string;
+  text?: string;
   from?: string;
   attachments?: { filename: string; content: string; content_type: string }[];
 }
@@ -15,6 +16,7 @@ export interface SendEmailParams {
 interface SendEmailResult {
   ok: boolean;
   error?: string;
+  id?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -23,6 +25,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
   const { to, subject, html, from = 'WFD EMS Portal <students@winchesterfireems.com>' } = params;
 
   if (!serverEnv.RESEND_API_KEY) {
+    console.error('Resend email not sent: RESEND_API_KEY is not configured');
     return { ok: false, error: 'RESEND_API_KEY not configured' };
   }
 
@@ -36,7 +39,14 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
         Authorization: `Bearer ${serverEnv.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from, to, subject, html, attachments: params.attachments }),
+      body: JSON.stringify({
+        from,
+        to,
+        subject,
+        html,
+        ...(params.text ? { text: params.text } : {}),
+        attachments: params.attachments,
+      }),
       signal: controller.signal,
     });
 
@@ -46,7 +56,8 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
       return { ok: false, error: `Resend returned ${res.status}` };
     }
 
-    return { ok: true };
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
+    return { ok: true, id: data.id };
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : String(e);
     if ((e as Error)?.name === 'AbortError') {
