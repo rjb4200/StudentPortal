@@ -21,10 +21,10 @@
 
 ## Deployment and rollback
 
-- Apply `supabase/migrations/20261119135936_complete_question_editor.sql` before deploying the new UI (already applied to the verified project).
+- Apply `supabase/migrations/20261119140222_complete_question_editor.sql` before deploying the new UI (already applied to the verified project).
 - The migration adds three invoker RPCs and leaves existing tables, content, identifiers and policies intact. Roll back the application deployment if necessary; leave the additive RPCs installed while any deployed client depends on them.
 - Question saves and library reorder share an advisory transaction lock. Existing immediate order uniqueness is handled by moving retained rows into unused temporary values before assigning final order inside the transaction.
-- Apply `supabase/migrations/20261119142008_qualify_quiz_reorder_validation.sql` as well (also applied live). An expanded disposable test caught ambiguous input-name resolution in the reorder membership check; the follow-up qualifies the correlated input and verifies that stale IDs produce the intended reload message.
+- Apply `supabase/migrations/20261119142052_qualify_quiz_reorder_validation.sql` as well (also applied live). An expanded disposable test caught ambiguous input-name resolution in the reorder membership check; the follow-up qualifies the correlated input and verifies that stale IDs produce the intended reload message.
 
 ## Verification results
 

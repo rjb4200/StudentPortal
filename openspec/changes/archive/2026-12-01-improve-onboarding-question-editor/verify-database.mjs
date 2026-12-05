@@ -24,8 +24,8 @@ await db.exec(`
   alter table public.quiz_photos add unique (rule_id, sort_order);
   grant select, insert, update, delete on public.quiz_rules, public.quiz_photos to anon, authenticated;
 `);
-await db.exec(await readFile(new URL('supabase/migrations/20261119135936_complete_question_editor.sql', root), 'utf8'));
-await db.exec(await readFile(new URL('supabase/migrations/20261119142008_qualify_quiz_reorder_validation.sql', root), 'utf8'));
+await db.exec(await readFile(new URL('supabase/migrations/20261119140222_complete_question_editor.sql', root), 'utf8'));
+await db.exec(await readFile(new URL('supabase/migrations/20261119142052_qualify_quiz_reorder_validation.sql', root), 'utf8'));
 const claims = async (role) => db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: '00000000-0000-0000-0000-000000000001', app_metadata: { role } })]);
 await db.exec('set role authenticated'); await claims('admin');
 const save = async (q) => (await db.query('select public.save_quiz_question($1) as q', [JSON.stringify(q)])).rows[0].q;
