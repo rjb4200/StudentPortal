@@ -2,9 +2,10 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Alert, Badge, Button, ConfirmDialog, FormField, Input, LoadingState, SectionCard, Tabs } from '@/components/ui';
+import { Alert, Badge, Button, ConfirmDialog, FormField, Input, LoadingState, Modal, SectionCard, Tabs } from '@/components/ui';
 import { AdminNavigation } from '@/components/admin/admin-navigation';
 import { canAccessAdmin } from '@/lib/roles';
+import { countSchedulesOutsideClassWindow, deriveClassPlacement } from '@/lib/student-class-placement';
 
 type Tab = 'admins' | 'preceptors' | 'students';
 type Confirmation =
@@ -13,7 +14,67 @@ type Confirmation =
   | { action: 'reset'; row: any }
   | { action: 'provision'; message: string; payload: any };
 
+type PendingClassChange = {
+  studentId: string;
+  trainingClassId: string | null;
+  summary: { label: string; from: string; to: string }[];
+  scheduleWarningCount: number;
+};
+
 const STATIONS = ['Station 1 - Downtown HQ', 'Station 2 - West Side', 'Station 3 - Industrial'];
+
+function firstRelation<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+function localDateString() {
+  const now = new Date();
+  const month = `${now.getMonth() + 1}`.padStart(2, '0');
+  const day = `${now.getDate()}`.padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function classSite(cls: any) {
+  return firstRelation(cls?.training_sites);
+}
+
+function classInstructor(cls: any) {
+  return firstRelation(cls?.instructors);
+}
+
+function classSiteName(cls: any) {
+  return classSite(cls)?.name ?? 'No site';
+}
+
+function classInstructorName(cls: any) {
+  const instructor = classInstructor(cls);
+  if (!instructor) return 'No instructor';
+  return `${instructor.first_name ?? ''} ${instructor.last_name ?? ''}`.trim() || 'No instructor';
+}
+
+function classLifecycle(cls: any) {
+  if (!cls?.class_start_date || !cls?.ride_time_end_date) return 'Unknown lifecycle';
+  const today = localDateString();
+  if (cls.ride_time_end_date < today) return 'Expired';
+  if (cls.class_start_date > today) return 'Upcoming';
+  return 'In progress';
+}
+
+function classOptionLabel(cls: any) {
+  const levelSuffix = cls.level ? ` [${cls.level}]` : '';
+  return `${classSiteName(cls)} - ${cls.name}${levelSuffix} (${cls.class_start_date} to ${cls.ride_time_end_date}) - ${classLifecycle(cls)}`;
+}
+
+function classDisplayName(cls: any) {
+  return cls ? `${classSiteName(cls)} - ${cls.name}` : 'No class / legacy';
+}
+
+function formatAccessDate(value: string | null | undefined) {
+  if (!value) return 'None';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString();
+}
 
 function AccountsPageInner() {
   const editId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('edit') : null;
@@ -24,6 +85,8 @@ function AccountsPageInner() {
   const [adminAccounts, setAdminAccounts] = useState<any[]>([]);
   const [preceptors, setPreceptors] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
+  const [trainingClasses, setTrainingClasses] = useState<any[]>([]);
+  const [editingSchedules, setEditingSchedules] = useState<any[]>([]);
   const [studentSearch, setStudentSearch] = useState('');
 
   const [editing, setEditing] = useState<any>(null);
@@ -35,6 +98,7 @@ function AccountsPageInner() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [pendingClassChange, setPendingClassChange] = useState<PendingClassChange | null>(null);
 
   useEffect(() => {
     const checkAccessAndLoad = async () => {
@@ -60,27 +124,43 @@ function AccountsPageInner() {
 
   async function loadAll() {
     setLoading(true);
-    const [{ data: admins }, { data: precs }, { data: studs }] = await Promise.all([
+    const [{ data: admins }, { data: precs }, { data: studs }, { data: classes }] = await Promise.all([
       supabase.from('admin_accounts').select('*').order('full_name'),
       supabase.from('preceptors').select('*').order('full_name'),
       supabase.from('students').select('*').order('full_name'),
+      supabase.from('training_classes')
+        .select('id, name, level, status, training_site_id, instructor_id, class_start_date, ride_time_end_date, training_sites(id, name, organization_name), instructors(id, first_name, last_name, email, mobile_phone, business_phone)')
+        .order('class_start_date', { ascending: false }),
     ]);
     setAdminAccounts(admins ?? []);
     setPreceptors(precs ?? []);
     setStudents(studs ?? []);
+    setTrainingClasses(classes ?? []);
     setLoading(false);
   }
 
-  function startEdit(row: any, type: 'admin' | 'preceptor' | 'student') {
+  async function startEdit(row: any, type: 'admin' | 'preceptor' | 'student') {
     setEditing(row);
     setEditType(type);
-    setForm({ ...row, password: '' });
+    setForm({ ...row, training_class_id: row.training_class_id ?? '', password: '' });
     setFormPassword('');
     setMessage(null);
+    setPendingClassChange(null);
+    setEditingSchedules([]);
+
+    if (type === 'student') {
+      const { data } = await supabase
+        .from('schedules')
+        .select('date, status')
+        .eq('student_id', row.id)
+        .in('status', ['pending', 'approved']);
+      setEditingSchedules(data ?? []);
+    }
   }
 
   function cancelEdit() {
     setEditing(null); setEditType(null); setForm({}); setMessage(null);
+    setPendingClassChange(null); setEditingSchedules([]);
   }
 
   function startNew(type: 'admin' | 'preceptor') {
@@ -121,20 +201,73 @@ function AccountsPageInner() {
     await loadAll();
   }
 
+  function studentEditPayload() {
+    return {
+      full_name: form.full_name, email: form.email, phone: form.phone || null,
+      school_name: form.school_name, instructor_name: form.instructor_name,
+      instructor_contact: form.instructor_contact, status: form.status,
+      is_blacklisted: form.is_blacklisted,
+      is_test_record: form.is_test_record,
+      auth_user_id: form.auth_user_id || null,
+      previous_student_id: form.previous_student_id || null,
+      no_show_count: Number(form.no_show_count) || 0,
+    };
+  }
+
+  async function confirmClassChange() {
+    if (!pendingClassChange || !editing) return;
+    const { studentId, trainingClassId } = pendingClassChange;
+    setPendingClassChange(null);
+    setSaving(true); setMessage(null);
+
+    const { error } = await supabase.from('students').update(studentEditPayload()).eq('id', studentId);
+    if (error) { setMessage('Error: ' + error.message); setSaving(false); return; }
+
+    const res = await fetch(`/api/admin/students/${studentId}/class`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trainingClassId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.error) {
+      setMessage('Error: ' + (json.error || 'Unable to change training class.'));
+      setSaving(false); return;
+    }
+
+    setMessage('Student updated.');
+    setSaving(false); cancelEdit(); await loadAll();
+  }
+
   async function saveEdit() {
     setSaving(true); setMessage(null);
 
     if (editType === 'student') {
-      const { error } = await supabase.from('students').update({
-        full_name: form.full_name, email: form.email, phone: form.phone || null,
-        school_name: form.school_name, instructor_name: form.instructor_name,
-        instructor_contact: form.instructor_contact, status: form.status,
-        is_blacklisted: form.is_blacklisted,
-        is_test_record: form.is_test_record,
-        auth_user_id: form.auth_user_id || null,
-        previous_student_id: form.previous_student_id || null,
-        no_show_count: Number(form.no_show_count) || 0,
-      }).eq('id', editing.id);
+      const selectedClassId = (form.training_class_id ?? '') || null;
+      const currentClassId = editing?.training_class_id ?? null;
+      if (selectedClassId !== currentClassId) {
+        const selectedClass = trainingClasses.find((cls) => cls.id === selectedClassId) ?? null;
+        const currentClass = trainingClasses.find((cls) => cls.id === currentClassId) ?? null;
+        const selectedPlacement = selectedClass
+          ? deriveClassPlacement(selectedClass, form.status ?? editing?.status)
+          : null;
+        const summary: PendingClassChange['summary'] = [
+          { label: 'Class', from: classDisplayName(currentClass), to: selectedClass ? classDisplayName(selectedClass) : 'No class / legacy' },
+          { label: 'Training site', from: currentClass ? classSiteName(currentClass) : 'None', to: selectedClass ? classSiteName(selectedClass) : 'None' },
+          { label: 'Instructor', from: currentClass ? classInstructorName(currentClass) : (editing?.instructor_id || 'None'), to: selectedClass ? classInstructorName(selectedClass) : 'None' },
+          { label: 'School / Program', from: editing?.school_name || '—', to: selectedPlacement ? selectedPlacement.school_name : (form.school_name || '—') },
+          { label: 'Instructor Name', from: editing?.instructor_name || '—', to: selectedPlacement ? selectedPlacement.instructor_name : (form.instructor_name || '—') },
+          { label: 'Instructor Contact', from: editing?.instructor_contact || '—', to: selectedPlacement ? selectedPlacement.instructor_contact : (form.instructor_contact || '—') },
+          { label: 'Access until', from: formatAccessDate(editing?.access_until), to: selectedPlacement?.access_until ? formatAccessDate(selectedPlacement.access_until) : (selectedClass ? 'Unchanged (not certified)' : 'Unchanged') },
+        ];
+        const scheduleWarningCount = selectedClass
+          ? countSchedulesOutsideClassWindow(editingSchedules, selectedClass.class_start_date, selectedClass.ride_time_end_date)
+          : 0;
+        setPendingClassChange({ studentId: editing.id, trainingClassId: selectedClassId, summary, scheduleWarningCount });
+        setSaving(false);
+        return;
+      }
+
+      const { error } = await supabase.from('students').update(studentEditPayload()).eq('id', editing.id);
       if (error) { setMessage('Error: ' + error.message); setSaving(false); return; }
       setMessage('Student updated.');
       setSaving(false); cancelEdit(); await loadAll(); return;
@@ -327,6 +460,31 @@ function AccountsPageInner() {
     !studentSearch || s.full_name.toLowerCase().includes(studentSearch.toLowerCase()) || s.email.toLowerCase().includes(studentSearch.toLowerCase())
   );
 
+  const selectedClassId = editType === 'student' ? ((form.training_class_id ?? '') || null) : null;
+  const currentClassId = editType === 'student' ? (editing?.training_class_id ?? null) : null;
+  const selectedClass = trainingClasses.find((cls) => cls.id === selectedClassId) ?? null;
+  const currentClass = trainingClasses.find((cls) => cls.id === currentClassId) ?? null;
+  const classChanged = editType === 'student' && Boolean(editing) && selectedClassId !== currentClassId;
+  const selectedPlacement = selectedClass
+    ? deriveClassPlacement(selectedClass, form.status ?? editing?.status)
+    : null;
+  const selectableClasses = (() => {
+    const active = trainingClasses.filter((cls) => cls.status === 'active');
+    if (currentClass && !active.some((cls) => cls.id === currentClass.id)) {
+      return [currentClass, ...active];
+    }
+    return active;
+  })();
+  const selectedAccessPreview = selectedClass
+    ? (selectedPlacement?.access_until ? formatAccessDate(selectedPlacement.access_until) : 'Unchanged (not certified)')
+    : 'None';
+  const scheduleWarningCount = classChanged && selectedClass
+    ? countSchedulesOutsideClassWindow(editingSchedules, selectedClass.class_start_date, selectedClass.ride_time_end_date)
+    : 0;
+  const hasRejectionMetadata = editType === 'student' && editing && (
+    editing.rejection_reason || editing.rejected_at || editing.rejected_by
+  );
+
   if (loading) {
     return <LoadingState label="Loading accounts..." />;
   }
@@ -351,6 +509,61 @@ function AccountsPageInner() {
 
             {editType === 'student' && (
               <>
+                <div className="sm:col-span-2">
+                  <FormField
+                    label="Training Class"
+                    hint="Class dates come from the class record. To change class-wide dates, edit the class in Registry."
+                  >
+                    <select
+                      value={form.training_class_id ?? ''}
+                      onChange={e => setForm({...form, training_class_id: e.target.value})}
+                      className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
+                    >
+                      <option value="">No class / legacy</option>
+                      {selectableClasses.map((cls) => (
+                        <option key={cls.id} value={cls.id}>{classOptionLabel(cls)}</option>
+                      ))}
+                    </select>
+                  </FormField>
+                </div>
+                {selectedClass ? (
+                  <div className="sm:col-span-2 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">Training site</span>
+                        <p className="font-semibold text-wfd-charcoal">{classSiteName(selectedClass)}</p>
+                      </div>
+                      <div>
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">Instructor</span>
+                        <p className="font-semibold text-wfd-charcoal">{classInstructorName(selectedClass)}</p>
+                      </div>
+                      <div>
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">Class start</span>
+                        <p className="font-semibold text-wfd-charcoal">{selectedClass.class_start_date}</p>
+                      </div>
+                      <div>
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">Ride-time end</span>
+                        <p className="font-semibold text-wfd-charcoal">{selectedClass.ride_time_end_date}</p>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">Access until</span>
+                        <p className="font-semibold text-wfd-charcoal">{selectedAccessPreview}</p>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-xs text-gray-500">Class dates are read-only here. Change them for the whole class in Registry Management.</p>
+                  </div>
+                ) : (
+                  <p className="sm:col-span-2 text-sm text-gray-500">
+                    No class selected. Legacy school and instructor fields remain editable below.
+                  </p>
+                )}
+                {classChanged && scheduleWarningCount > 0 && (
+                  <div className="sm:col-span-2">
+                    <Alert tone="warning" title="Schedules outside new class window">
+                      This student has {scheduleWarningCount} pending or approved schedule(s) outside {selectedClass?.class_start_date} to {selectedClass?.ride_time_end_date}. Saving will not change those schedules.
+                    </Alert>
+                  </div>
+                )}
                 <Input label="Phone" value={form.phone || ''} onChange={e => setForm({...form, phone: e.target.value})} />
                 <Input label="School / Program" value={form.school_name || ''} onChange={e => setForm({...form, school_name: e.target.value})} />
                 <Input label="Instructor Name" value={form.instructor_name || ''} onChange={e => setForm({...form, instructor_name: e.target.value})} />
@@ -361,8 +574,23 @@ function AccountsPageInner() {
                     <option value="certified">Certified</option>
                     <option value="expired">Expired</option>
                     <option value="archived">Archived</option>
+                    <option value="rejected">Rejected</option>
                   </select>
                 </FormField>
+                {hasRejectionMetadata && (
+                  <div className="sm:col-span-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+                    <p className="font-semibold text-wfd-charcoal">Rejection details (read-only)</p>
+                    {editing.rejection_reason && (
+                      <p className="mt-1 text-gray-700"><span className="font-semibold text-gray-500">Reason:</span> {editing.rejection_reason}</p>
+                    )}
+                    {editing.rejected_at && (
+                      <p className="mt-1 text-gray-700"><span className="font-semibold text-gray-500">Rejected at:</span> {new Date(editing.rejected_at).toLocaleString()}</p>
+                    )}
+                    {editing.rejected_by && (
+                      <p className="mt-1 text-gray-700"><span className="font-semibold text-gray-500">Rejected by:</span> {editing.rejected_by}</p>
+                    )}
+                  </div>
+                )}
                 <Input label="Auth User ID" value={form.auth_user_id || ''} onChange={e => setForm({...form, auth_user_id: e.target.value})} />
                 <Input label="Previous Student ID" value={form.previous_student_id || ''} onChange={e => setForm({...form, previous_student_id: e.target.value})} />
                 <div className="flex items-end gap-6 pb-2">
@@ -501,6 +729,38 @@ function AccountsPageInner() {
           )}
         </>
       )}
+      <Modal
+        open={pendingClassChange !== null}
+        onClose={() => { if (!saving) setPendingClassChange(null); }}
+        title="Confirm class change"
+      >
+        {pendingClassChange && (
+          <div className="space-y-4 text-sm">
+            <p className="text-gray-600">This will update the student&apos;s class and placement information:</p>
+            <div className="space-y-2">
+              {pendingClassChange.summary.map((item) => (
+                <div key={item.label} className="rounded-lg border border-gray-200 p-3">
+                  <p className="font-semibold text-wfd-charcoal">{item.label}</p>
+                  <p className="mt-0.5 break-words text-gray-600">
+                    <span className="text-gray-400 line-through">{item.from}</span>
+                    <span className="mx-1 text-gray-400" aria-hidden="true">-&gt;</span>
+                    <span className="font-medium text-wfd-charcoal">{item.to}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+            {pendingClassChange.scheduleWarningCount > 0 && (
+              <Alert tone="warning" title="Schedules outside new class window">
+                {pendingClassChange.scheduleWarningCount} pending or approved schedule(s) fall outside the new class window. They will not be changed.
+              </Alert>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={() => setPendingClassChange(null)} disabled={saving}>Cancel</Button>
+              <Button onClick={confirmClassChange} loading={saving}>Confirm class change</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <ConfirmDialog
         open={confirmation !== null}
         title={confirmation?.action === 'delete' ? (confirmation.finalWarning ? 'Final deletion warning' : 'Delete account') : confirmation?.action === 'disable' ? 'Disable account' : confirmation?.action === 'provision' ? 'Confirm account change' : 'Reset test student'}

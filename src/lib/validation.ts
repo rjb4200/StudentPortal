@@ -177,6 +177,10 @@ export const adminStudentSearchQuery = z.object({
   query: z.string().trim().max(100).optional(),
 });
 
+export const adminStudentClassChangeBody = z.object({
+  trainingClassId: uuidSchema.nullable(),
+});
+
 export const classDateRangeSchema = z.object({
   classStartDate: dateOnlySchema,
   rideTimeEndDate: dateOnlySchema,

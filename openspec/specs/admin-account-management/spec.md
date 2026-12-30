@@ -3,7 +3,9 @@
 ## Purpose
 
 Unified account management for admin and preceptor accounts with password-based auth, per-account notification preferences, student record editing, and database-driven email recipient configuration.
+
 ## Requirements
+
 ### Requirement: Admin account management
 The system SHALL allow admin users to create, edit, disable, and delete admin accounts from the Account Management page, including password-based authentication and per-account notification preferences. Creating an admin account SHALL be a single server-side operation that provisions or replaces the Supabase Auth login and inserts the `admin_accounts` row, and SHALL NOT leave an orphaned auth user when the profile insert fails. Student and staff accounts SHALL remain separate: an email used by a student record SHALL NOT be used for an admin account.
 
@@ -110,7 +112,7 @@ The system SHALL determine account ownership before creating or replacing an aut
 - **THEN** the error response identifies the owning account type (student, preceptor, or admin) so the admin can resolve it
 
 ### Requirement: Student account editing
-The system SHALL allow admin users to edit student personal information (name, email, phone, school, instructor, contact), status, blacklist flag, test-record flag, auth linkage, previous-student linkage, and no-show count from the Account Management page. Admin edits SHALL NOT change `students.id`.
+The system SHALL allow admin users to edit student personal information (name, email, phone, school, instructor, contact), training class, status (including `rejected`), blacklist flag, test-record flag, auth linkage, previous-student linkage, and no-show count from the Account Management page. Admin edits SHALL NOT change `students.id`.
 
 #### Scenario: Edit student info
 - **WHEN** an admin changes a student's name, email, or school information and saves
@@ -131,6 +133,14 @@ The system SHALL allow admin users to edit student personal information (name, e
 #### Scenario: Student roster links to edit page
 - **WHEN** an admin clicks a student name in the Daily Ops Student Roster
 - **THEN** the browser navigates to `/admin/accounts?edit=<student-id>` with the student's edit form open
+
+#### Scenario: Rejected status is editable
+- **WHEN** an admin opens a student whose status is `rejected`
+- **THEN** the status selector displays `rejected` as the selected option and the admin can change it
+
+#### Scenario: Change student training class
+- **WHEN** an admin selects a different training class for a student in the edit form and confirms the preview
+- **THEN** the student's class and associated placement information are updated to match the selected class
 
 ### Requirement: Notification recipient configuration
 The system SHALL use per-account notification preferences from `admin_accounts` and `preceptors` to determine email recipients for system notifications, replacing hard-coded email addresses. Active admin accounts SHALL support an independently configurable student-message email notification preference. Active admin accounts SHALL support an independently configurable shift request email notification preference via the `notify_schedule_requested` toggle. Active admin accounts SHALL support independently configurable weekly-report and monthly-report email notification preferences via `notify_weekly_report` and `notify_monthly_report`. The previous daily-report preference SHALL be retired and SHALL NOT appear in Account Management.
@@ -215,3 +225,62 @@ The Account Management page SHALL use shared operational UI components for accou
 - **WHEN** an admin disables, deletes, or resets an account through a migrated destructive flow
 - **THEN** the flow uses the shared confirmation dialog and only performs the action after explicit confirmation
 
+### Requirement: Training class selector options
+The student edit form SHALL provide a Training Class selector listing active training classes, always including the student's currently assigned class even when inactive or expired, plus a "No class / legacy" option. Each option SHALL show site, class name, lifecycle, and date window. Selecting a class SHALL display its site, instructor, class start date, and ride-time end date as read-only placement preview; class dates SHALL NOT be editable from the student form.
+
+#### Scenario: List selectable classes
+- **WHEN** an admin opens the edit form for a student
+- **THEN** the Training Class selector lists active classes with site, class name, lifecycle, and date window
+
+#### Scenario: Preserve current class when inactive
+- **WHEN** the student's currently assigned class is inactive or expired
+- **THEN** that class remains available and selected in the selector rather than disappearing
+
+#### Scenario: Preview placement without date editing
+- **WHEN** an admin selects a class in the selector
+- **THEN** the form shows the class's site, instructor, class start date, and ride-time end date as read-only values with no per-student date inputs
+
+#### Scenario: Legacy student without a class
+- **WHEN** the student has no assigned training class
+- **THEN** the selector displays the "No class / legacy" option and existing legacy fields remain available
+
+### Requirement: Class change placement synchronization
+Changing a student's training class SHALL show a confirmation preview of the previous and new class and placement fields before saving. Confirming SHALL synchronize the student's placement data from the selected class; cancelling SHALL leave the student unchanged.
+
+#### Scenario: Confirm class change for certified student
+- **WHEN** an admin changes a certified student's class and confirms the preview
+- **THEN** the student's `training_class_id`, `training_site_id`, and `instructor_id` are set from the selected class, legacy `school_name`, `instructor_name`, and `instructor_contact` are derived from the class, and `access_until` is set from the class ride-time end date
+
+#### Scenario: Confirm class change for pending student
+- **WHEN** an admin changes a pending student's class and confirms the preview
+- **THEN** the student's class, training site, instructor, and legacy contact fields are updated while `access_until` remains unchanged
+
+#### Scenario: Cancel class change
+- **WHEN** an admin dismisses the class-change confirmation preview
+- **THEN** no student fields are changed
+
+### Requirement: Schedule window warning for class change
+Before saving a training class change, the system SHALL check the student's schedules for dates outside the selected class's date window and warn the admin when any exist. The warning SHALL identify how many schedules fall outside the window and SHALL NOT block saving or modify any schedules.
+
+#### Scenario: Schedules outside new class window
+- **WHEN** the selected class window excludes one or more of the student's existing schedules
+- **THEN** the form displays a warning naming the outside-window count before save and saving leaves those schedules unchanged
+
+#### Scenario: All schedules within new class window
+- **WHEN** all of the student's existing schedules fall within the selected class window
+- **THEN** no schedule window warning is displayed
+
+### Requirement: Class change authorization and audit
+Training class changes SHALL be saved through an admin-only server operation that validates the selected class and records an audit log entry with the student, previous class, new class, and acting admin. Non-admin requests SHALL be rejected with no data changes. A selected class SHALL be accepted only when it is active or is the student's current class.
+
+#### Scenario: Authorized class change is audited
+- **WHEN** an admin saves a valid training class change
+- **THEN** the change succeeds and an audit log entry records the student, old class, new class, and admin identity
+
+#### Scenario: Non-admin class change rejected
+- **WHEN** a non-admin requests a student class change
+- **THEN** the request is rejected and the student record is unchanged
+
+#### Scenario: Invalid class rejected
+- **WHEN** a request selects a class that is inactive and not the student's current class
+- **THEN** the request is rejected with a validation error and the student record is unchanged

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adminRegistryUpsertBody,
+  adminStudentClassChangeBody,
   classDateRangeSchema,
   deleteStudentBody,
   instructorRegistrationBody,
@@ -15,6 +16,18 @@ import {
 } from '@/lib/validation';
 
 const uuid = '11111111-1111-4111-8111-111111111111';
+
+describe('adminStudentClassChangeBody', () => {
+  it('accepts a training class UUID or null', () => {
+    expect(adminStudentClassChangeBody.safeParse({ trainingClassId: uuid }).success).toBe(true);
+    expect(adminStudentClassChangeBody.safeParse({ trainingClassId: null }).success).toBe(true);
+  });
+
+  it('rejects missing or malformed training class ids', () => {
+    expect(adminStudentClassChangeBody.safeParse({}).success).toBe(false);
+    expect(adminStudentClassChangeBody.safeParse({ trainingClassId: 'bad-id' }).success).toBe(false);
+  });
+});
 
 describe('classDateRangeSchema', () => {
   it('accepts inclusive class date ranges', () => {
